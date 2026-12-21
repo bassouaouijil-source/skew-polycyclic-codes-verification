@@ -152,6 +152,40 @@ def sum_zero(F, a, b):
     return s == 0
 
 
+def hermitian_q16():
+    """Q = 16 (F_256, theta(a) = a^16): zeta = root of the Conway polynomial of F_256.
+    Checks skew order 2*ord N(zeta), theta-cyclicity of C(zeta;r), and that
+    C(zeta;r)^perpH is contained in C(zeta;r) exactly for r <= floor(d/2)."""
+    print("\n== Q = 16: zeta = root of the Conway polynomial of F_256, theta(a) = a^16 ==")
+    Q = 16
+    F = GF(2, 8)
+    zeta = F.prim(1)
+    d = F.order(F.pw(zeta, Q + 1))
+    n = skew_order(F, zeta, Q)
+    assert n == 2 * d
+    ex = skew_pow_exps(Q, n)
+    loc = [F.pw(zeta, x) for x in ex]
+    assert len(set(loc)) == n
+    th = lambda a: F.pw(a, Q)
+    ok_r = []
+    for r in range(1, n):
+        H = [[F.pw(y, j) for y in loc] for j in range(1, r + 1)]
+        assert rank(F, H, n) == r
+        ker = nullspace(F, H, n)
+        K = Subspace(F, n, ker)
+        for v in ker:
+            assert K.contains([th(v[-1])] + [th(x) for x in v[:-1]])
+        HQ = [[F.pw(a, Q) for a in row] for row in H]
+        if all(sum_zero(F, H[a], HQ[b]) for a in range(r) for b in range(r)):
+            ok_r.append(r)
+    assert ok_r == list(range(1, d // 2 + 1)), ok_r
+    rmax = d // 2
+    print("  d = ord N(zeta) = %d, skew order n = %d; C^perpH in C exactly for r <= %d = floor(d/2): OK"
+          % (d, n, rmax))
+    print("  => quantum MDS codes [[%d, %d-2r, r+1]]_16 for 1 <= r <= %d, e.g. [[%d,%d,%d]]_16"
+          % (n, n, rmax, n, n - 2 * rmax, rmax + 1))
+
+
 def theta_cyclic_and_mds():
     print("\n== theta-cyclicity and MDS (all r-subsets of columns) for primitive zeta ==")
     for (p, kk, P) in [(3, 2, 3), (2, 4, 2), (5, 2, 5), (7, 2, 7), (2, 4, 4)]:
@@ -243,6 +277,7 @@ def gray_duality():
 if __name__ == "__main__":
     theta_cyclic_and_mds()
     hermitian_checks()
+    hermitian_q16()
     orbit_reduction()
     gray_duality()
     example_7_8()
